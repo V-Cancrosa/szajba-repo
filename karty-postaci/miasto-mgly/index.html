@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Miasto Mgły – Interaktywna Karta Postaci</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121215;
+            color: #e4e4e7;
+            background-image: radial-gradient(circle at 50% 0%, #27272a 0%, #121215 70%);
+        }
+        .font-display {
+            font-family: 'Oswald', sans-serif;
+            letter-spacing: 0.03em;
+        }
+        /* Stylizacja motywów Mythos (fioletowy) i Logos (papierowy/beżowy) */
+        .theme-mythos {
+            background: linear-gradient(165deg, #3b284e 0%, #22172d 100%);
+            border-color: #6b468c;
+            color: #f3e8ff;
+        }
+        .theme-logos {
+            background: linear-gradient(165deg, #d6cebe 0%, #b8ae9c 100%);
+            border-color: #8c8270;
+            color: #1c1917;
+        }
+        .theme-crew {
+            background: linear-gradient(165deg, #27272a 0%, #18181b 100%);
+            border-color: #52525b;
+            color: #f4f4f5;
+        }
+        /* Efekty spalonych tagów */
+        .tag-burned {
+            text-decoration: line-through;
+            opacity: 0.55;
+        }
+        /* Ukrycie strzałek w inputach */
+        input:focus, textarea:focus {
+            outline: none;
+        }
+        /* Styl druku */
+        @media print {
+            body { background: white !important; color: black !important; }
+            .no-print { display: none !important; }
+            .card-shadow { box-shadow: none !important; border: 1px solid #000 !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+
+    <!-- Pasek narzędzi (Góra) -->
+    <header class="max-w-7xl mx-auto mb-6 flex flex-col sm:flex-row justify-between items-center gap-4 bg-zinc-900/90 border border-zinc-800 p-4 rounded-xl shadow-lg no-print">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-purple-900/60 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                <i data-lucide="sparkles"></i>
+            </div>
+            <div>
+                <h1 class="font-display text-xl sm:text-2xl font-bold uppercase text-white tracking-wider">Miasto Mgły</h1>
+                <p class="text-xs text-zinc-400">Interaktywna Karta Postaci • Zestaw Startowy</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap justify-center gap-2">
+            <button onclick="loadEnkiduPreset()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-purple-800 hover:bg-purple-700 text-white transition flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-4 h-4"></i> Wczytaj Det. Enkidu
+            </button>
+            <button onclick="toggleCrewCard()" id="crewToggleBtn" class="px-3 py-2 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition flex items-center gap-1.5">
+                <i data-lucide="users" class="w-4 h-4"></i> Pokaż/Ukryj Ekipę
+            </button>
+            <button onclick="exportData()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition flex items-center gap-1.5">
+                <i data-lucide="download" class="w-4 h-4"></i> Eksportuj JSON
+            </button>
+            <button onclick="showResetModal()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-red-950/60 hover:bg-red-900/80 border border-red-800/50 text-red-200 transition flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> Wyczyść
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- Sekcja B + A: Imię/Alias oraz Ściągawka z zasad -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- B: Imię i podsumowanie -->
+            <div class="lg:col-span-2 bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-widest text-zinc-500">B • Imię lub Alias Postaci</span>
+                        <span id="saveIndicator" class="text-[11px] text-emerald-400 opacity-0 transition-opacity duration-300">Zapisano lokalnie</span>
+                    </div>
+                    <input type="text" id="charName" oninput="saveState()" placeholder="Np. DET. ENKIDU" 
+                           class="w-full bg-transparent font-display text-4xl sm:text-5xl font-bold uppercase text-white placeholder-zinc-700 border-b border-zinc-800 pb-2 focus:border-purple-500 transition">
+                    
+                    <div class="mt-4 flex flex-wrap items-center gap-6">
+                        <div class="flex items-center gap-2 text-purple-400 font-display text-lg">
+                            <i data-lucide="zap" class="w-5 h-5 fill-purple-400/30"></i>
+                            <span>MYTHOS: <strong id="mythosCount" class="text-white">0</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2 text-stone-300 font-display text-lg">
+                            <i data-lucide="glasses" class="w-5 h-5"></i>
+                            <span>LOGOS: <strong id="logosCount" class="text-white">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- G: Kombinacje Tagów Mocy -->
+                <div class="mt-6 pt-5 border-t border-zinc-800">
+                    <span class="text-xs font-bold uppercase tracking-widest text-zinc-500 block mb-3">G • Gotowe Kombinacje Tagów Mocy</span>
+                    <div id="combosContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Generowane przez JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- A: Podsumowanie zasad gry (Ściągawka) -->
+            <div class="bg-[#dfd7c5] text-stone-900 rounded-2xl p-5 shadow-xl border border-stone-500/40">
+                <div class="flex items-center gap-2 border-b border-stone-800/20 pb-2 mb-3">
+                    <i data-lucide="lightbulb" class="w-5 h-5 text-amber-700"></i>
+                    <h2 class="font-display text-xl font-bold uppercase">A • Jak Grać</h2>
+                </div>
+                <ol class="text-xs sm:text-sm space-y-2.5 leading-snug">
+                    <li><strong>1. Opisz</strong>, co robi Twoja postać.</li>
+                    <li><strong>2. Wybierz Ruch</strong>, który pasuje do sytuacji.</li>
+                    <li><strong>3. Wybierz Tagi</strong> adekwatne do akcji:
+                        <div class="flex gap-2 mt-1">
+                            <span class="px-2 py-0.5 bg-stone-800 text-white rounded text-[11px] font-bold">Tag Mocy: +1</span>
+                            <span class="px-2 py-0.5 bg-red-800 text-white rounded text-[11px] font-bold">Tag Słabości: -1</span>
+                        </div>
+                    </li>
+                    <li><strong>4. Uwzględnij Statusy</strong> (najwyższy pomocny minus najwyższy przeszkadzający).</li>
+                    <li><strong>5. Rzuć 2k6 + MOC:</strong>
+                        <ul class="mt-1 space-y-1 pl-3 border-l-2 border-stone-700/40 text-xs">
+                            <li><strong>6 lub mniej:</strong> Pudło (MC wykonuje Ruch).</li>
+                            <li><strong>7–9:</strong> Częściowy sukces (z kosztem).</li>
+                            <li><strong>10+:</strong> Pełny sukces!</li>
+                        </ul>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Sekcja C: 4 Karty Motywów -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display text-xl uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                    <i data-lucide="layers" class="w-5 h-5 text-purple-400"></i> C • Motywy Twojej Postaci
+                </h2>
+                <span class="text-xs text-zinc-500">Kliknij ikonę 🔥, aby spalić lub odzyskać tag mocy</span>
+            </div>
+            <div id="themesContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+                <!-- 4 Karty motywów generowane przez JS -->
+            </div>
+        </section>
+
+        <!-- Sekcja Dowód Rzeczowy nr 5: Motyw Ekipy -->
+        <section id="crewSection" class="hidden pt-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display text-xl uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                    <i data-lucide="users" class="w-5 h-5 text-amber-400"></i> Dowód Rzeczowy nr 5 • Motyw Ekipy
+                </h2>
+                <span class="text-xs text-zinc-500">Tagi mocy ekipy po użyciu są spalane do następnej sesji</span>
+            </div>
+            <div id="crewCardContainer" class="max-w-2xl">
+                <!-- Karta Ekipy generowana przez JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Własne okno modalne (zamiast confirm/alert) -->
+    <div id="resetModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="font-display text-xl uppercase text-white mb-2">Wyczyścić kartę postaci?</h3>
+            <p class="text-sm text-zinc-400 mb-6">Wszystkie wpisane dane i zaznaczenia zostaną usunięte z pamięci przeglądarki. Tej operacji nie można cofnąć.</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="hideResetModal()" class="px-4 py-2 text-sm rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200">Anuluj</button>
+                <button onclick="resetAllData()" class="px-4 py-2 text-sm rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold">Wyczyść</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Domyślny stan (pusty szablon lub Det. Enkidu)
+        const ENKIDU_PRESET = {
+            name: "DET. ENKIDU",
+            showCrew: true,
+            combos: [
+                { title: "Zbadaj miejsce zbrodni", desc: "Zbadaj + Policyjna robota + Szukanie dowodów", power: "2" },
+                { title: "Szaleńczo kogoś uderz", desc: "Uderz z całej siły + Uwolnij wewnętrzną bestię + Kolczaste macki", power: "2" }
+            ],
+            themes: [
+                {
+                    type: "mythos",
+                    category: "Manifestacja",
+                    title: "DZIKA",
+                    attention: 1,
+                    fade: 0,
+                    motivation: "JAKIE TO UCZUCIE BYĆ DZIKĄ BESTIĄ?",
+                    desc: "W mrocznych zakamarkach swojej duszy detektyw Enkidu ukrywa zdziczałe stworzenie – heroicznego człowieka-bestię z Mezopotamii.",
+                    powerTags: [
+                        { text: "Uwolnij wewnętrzną bestię", burned: false },
+                        { text: "Kolczaste macki", burned: false },
+                        { text: "Sprawność bestii", burned: false }
+                    ],
+                    newTags: [
+                        { text: "Mistrzyni walki w pojedynkę", checked: false },
+                        { text: "Kontrola feromonów", checked: false },
+                        { text: "Instynkt ponad rozsądek", checked: false }
+                    ],
+                    weakness: "Nieokrzesany brutal",
+                    improvementTitle: "Ujarzmij przepływ mocy",
+                    improvementDesc: "Kiedy wykonujesz Ruch Przestań Się Ważyć używając mocy z tego motywu, jeśli wyrzucisz 6 lub mniej, traktuj wynik jako 7–9.",
+                    improvementChecked: false
+                },
+                {
+                    type: "logos",
+                    category: "Szkolenie",
+                    title: "TWARDY DETEKTYW",
+                    attention: 0,
+                    fade: 1,
+                    motivation: "NIGDY NIE ZOSTAWIAM NIEROZWIĄZANYCH SPRAW.",
+                    desc: "Detektyw miała okazję widzieć sporo skąpanych w deszczu miejsc zbrodni. Zna się na swojej robocie.",
+                    powerTags: [
+                        { text: "Policyjna robota", burned: false },
+                        { text: "Szukanie dowodów", burned: false },
+                        { text: "Jazda na sygnale", burned: false }
+                    ],
+                    newTags: [
+                        { text: "Przeczucie weterana", checked: false },
+                        { text: "Nadużycie siły", checked: false },
+                        { text: "Awans na sierżanta", checked: false }
+                    ],
+                    weakness: "Nie angażuj się",
+                    improvementTitle: "Wszechstronne szkolenie",
+                    improvementDesc: "Raz na sesję możesz stworzyć tymczasowy tag fabularny z tego motywu (Zmień zasady gry).",
+                    improvementChecked: false
+                },
+                {
+                    type: "logos",
+                    category: "Dorobek",
+                    title: "STANDARDOWE WYPOSAŻENIE",
+                    attention: 0,
+                    fade: 0,
+                    motivation: "UFAM SWOJEJ BRONI BARDZIEJ NIŻ KOMUKOLWIEK TUTAJ.",
+                    desc: "Według Enkidu policjant potrzebuje jedynie odznaki i broni. Ludzie mogą cię zdradzić, ale sprzęt zawsze działa.",
+                    powerTags: [
+                        { text: "Odznaka policyjna", burned: false },
+                        { text: "Dostęp do policyjnej zbrojowni", burned: false },
+                        { text: "Pistolet służbowy", burned: false }
+                    ],
+                    newTags: [
+                        { text: "Efektywniejsza siła ognia", checked: false },
+                        { text: "Ukryta kabura", checked: false },
+                        { text: "Radiowóz policyjny", checked: false }
+                    ],
+                    weakness: "Sprzęt krzyczy „policja”",
+                    improvementTitle: "Kwatermistrz",
+                    improvementDesc: "Raz na scenę możesz pozwolić innemu BG użyć tagu mocy z tego motywu, by opisał jakiś przedmiot.",
+                    improvementChecked: false
+                },
+                {
+                    type: "logos",
+                    category: "Definiujące Wydarzenie",
+                    title: "POWRÓT Z OTCHŁANI",
+                    attention: 0,
+                    fade: 0,
+                    motivation: "MUSZĘ OCHRONIĆ TYCH, KTÓRZY NIE MOGĄ SIĘ BRONIĆ.",
+                    desc: "Wszystko zmieniło się tej nocy w dokach, gdy zdała sobie sprawę, że miasto skrywa więcej niż zwykłe zbrodnie.",
+                    powerTags: [
+                        { text: "Zimna krew", burned: false },
+                        { text: "Kontakty na ulicy", burned: false },
+                        { text: "Nieustępliwość", burned: false }
+                    ],
+                    newTags: [
+                        { text: "Znajomość półświatka", checked: false },
+                        { text: "Opatrunek polowy", checked: false },
+                        { text: "Zmysł przetrwania", checked: false }
+                    ],
+                    weakness: "Prześladują mnie koszmary",
+                    improvementTitle: "Hart ducha",
+                    improvementDesc: "Raz na scenę zignoruj 1 poziom negatywnego statusu związanego ze strachem lub bólem.",
+                    improvementChecked: false
+                }
+            ],
+            crew: {
+                title: "AGENCJA DETEKTYWISTYCZNA WSZECHWIDZĄCE OKO",
+                attention: 0,
+                fade: 0,
+                motivation: "JAKIE UKRYTE MOCE KONTROLUJĄ NASZE MIASTO?",
+                desc: "Prywatna firma detektywistyczna to przykrywka używana podczas odkrywania tego, co naprawdę dzieje się w Mieście.",
+                powerTags: [
+                    { text: "Możesz na mnie liczyć", burned: false },
+                    { text: "Powierzchnia biurowa", burned: false },
+                    { text: "Licencja prywatnego detektywa", burned: false }
+                ],
+                newTags: [
+                    { text: "Jasnowidzenie", checked: false },
+                    { text: "Bohaterowie Placu Młynarza", checked: false },
+                    { text: "Taktyczna koordynacja", checked: false }
+                ],
+                weakness: "Drużyna samotników",
+                improvementTitle: "Weźcie się w garść",
+                improvementDesc: "Raz na scenę możesz odzyskać spalony tag mocy ekipy.",
+                improvementChecked: false
+            }
+        };
+
+        let state = {};
+
+        // Inicjalizacja aplikacji
+        function init() {
+            const saved = localStorage.getItem('miasto_mgly_char_v1');
+            if (saved) {
+                try {
+                    state = JSON.parse(saved);
+                } catch (e) {
+                    state = JSON.parse(JSON.stringify(ENKIDU_PRESET));
+                }
+            } else {
+                state = JSON.parse(JSON.stringify(ENKIDU_PRESET));
+            }
+            renderAll();
+        }
+
+        function saveState() {
+            state.name = document.getElementById('charName').value;
+            localStorage.setItem('miasto_mgly_char_v1', JSON.stringify(state));
+            
+            const ind = document.getElementById('saveIndicator');
+            ind.style.opacity = '1';
+            clearTimeout(window.saveTimeout);
+            window.saveTimeout = setTimeout(() => { ind.style.opacity = '0'; }, 1200);
+            updateCounts();
+        }
+
+        function updateCounts() {
+            let m = 0, l = 0;
+            state.themes.forEach(t => { if (t.type === 'mythos') m++; else l++; });
+            document.getElementById('mythosCount').textContent = m;
+            document.getElementById('logosCount').textContent = l;
+        }
+
+        function renderAll() {
+            document.getElementById('charName').value = state.name || '';
+            updateCounts();
+            renderCombos();
+            renderThemes();
+            renderCrew();
+
+            const crewSection = document.getElementById('crewSection');
+            if (state.showCrew) {
+                crewSection.classList.remove('hidden');
+            } else {
+                crewSection.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function renderCombos() {
+            const container = document.getElementById('combosContainer');
+            container.innerHTML = '';
+            state.combos.forEach((combo, idx) => {
+                container.innerHTML += `
+                    <div class="bg-zinc-800/70 border border-zinc-700/80 rounded-xl p-3 flex justify-between items-start gap-2">
+                        <div class="flex-1 min-w-0">
+                            <input type="text" value="${escapeHtml(combo.title)}" 
+                                onchange="state.combos[${idx}].title = this.value; saveState();"
+                                class="w-full bg-transparent text-xs font-bold uppercase text-amber-400 mb-1" placeholder="Nazwa akcji">
+                            <input type="text" value="${escapeHtml(combo.desc)}" 
+                                onchange="state.combos[${idx}].desc = this.value; saveState();"
+                                class="w-full bg-transparent text-xs text-zinc-300" placeholder="Ruch + Tagi...">
+                        </div>
+                        <div class="flex flex-col items-center bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1">
+                            <span class="text-[9px] uppercase text-zinc-500 font-bold">MOC</span>
+                            <input type="text" value="${escapeHtml(combo.power)}" 
+                                onchange="state.combos[${idx}].power = this.value; saveState();"
+                                class="w-6 text-center bg-transparent font-display text-sm font-bold text-white">
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderThemes() {
+            const container = document.getElementById('themesContainer');
+            container.innerHTML = '';
+
+            state.themes.forEach((theme, tIdx) => {
+                const isMythos = theme.type === 'mythos';
+                const cardClass = isMythos ? 'theme-mythos' : 'theme-logos';
+                const inputBorder = isMythos ? 'border-purple-400/30 focus:border-purple-300' : 'border-stone-700/30 focus:border-stone-800';
+                const labelColor = isMythos ? 'text-purple-300' : 'text-stone-700';
+                const fadeLabel = isMythos ? 'Zatracenie' : 'Kryzys';
+                const dotActive = isMythos ? 'bg-purple-300 border-purple-200' : 'bg-stone-800 border-stone-900';
+                const dotInactive = isMythos ? 'bg-purple-950/60 border-purple-400/40' : 'bg-stone-300/60 border-stone-600/50';
+
+                const powerTagsHtml = theme.powerTags.map((tag, pIdx) => `
+                    <div class="flex items-center justify-between gap-2 py-1 border-b ${isMythos ? 'border-purple-400/20' : 'border-stone-700/15'}">
+                        <input type="text" value="${escapeHtml(tag.text)}"
+                            onchange="state.themes[${tIdx}].powerTags[${pIdx}].text = this.value; saveState();"
+                            class="flex-1 bg-transparent text-xs sm:text-sm font-medium ${tag.burned ? 'tag-burned' : ''}" placeholder="Tag mocy...">
+                        <button onclick="toggleBurnTag(${tIdx}, ${pIdx})" title="${tag.burned ? 'Odzyskaj tag' : 'Spal tag'}"
+                            class="p-1 rounded transition ${tag.burned ? 'text-orange-500 bg-orange-500/20' : (isMythos ? 'text-purple-300/60 hover:text-orange-400' : 'text-stone-500 hover:text-orange-600')}">
+                            <i data-lucide="flame" class="w-4 h-4 ${tag.burned ? 'fill-orange-500' : ''}"></i>
+                        </button>
+                    </div>
+                `).join('');
+
+                const newTagsHtml = theme.newTags.map((nt, nIdx) => `
+                    <label class="flex items-center gap-2 text-xs py-0.5 cursor-pointer">
+                        <input type="checkbox" ${nt.checked ? 'checked' : ''} 
+                            onchange="state.themes[${tIdx}].newTags[${nIdx}].checked = this.checked; saveState();"
+                            class="rounded border-stone-500 accent-purple-600">
+                        <input type="text" value="${escapeHtml(nt.text)}"
+                            onchange="state.themes[${tIdx}].newTags[${nIdx}].text = this.value; saveState();"
+                            class="flex-1 bg-transparent text-xs" placeholder="Nowy tag...">
+                    </label>
+                `).join('');
+
+                container.innerHTML += `
+                    <div class="rounded-2xl border-2 p-4 shadow-xl flex flex-col justify-between card-shadow ${cardClass}">
+                        <div>
+                            <!-- Górny pasek: Kategoria + Przełącznik Mythos/Logos -->
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <input type="text" value="${escapeHtml(theme.category)}"
+                                    onchange="state.themes[${tIdx}].category = this.value; saveState();"
+                                    class="w-32 bg-transparent text-[11px] font-bold uppercase tracking-wider ${labelColor}" placeholder="Kategoria">
+                                <button onclick="toggleThemeType(${tIdx})" 
+                                    class="px-2 py-0.5 rounded text-[10px] font-bold uppercase border transition ${isMythos ? 'bg-purple-900/60 border-purple-400/50 text-purple-200' : 'bg-stone-800/15 border-stone-700/40 text-stone-800'}">
+                                    ${isMythos ? '⚡ Mythos' : '👓 Logos'}
+                                </button>
+                            </div>
+
+                            <!-- Tytuł Motywu -->
+                            <input type="text" value="${escapeHtml(theme.title)}"
+                                onchange="state.themes[${tIdx}].title = this.value; saveState();"
+                                class="w-full bg-transparent font-display text-2xl sm:text-3xl font-bold uppercase leading-tight mb-3 border-b ${inputBorder} pb-1" placeholder="TYTUŁ MOTYWU">
+
+                            <!-- E & I: Skupienie oraz Zatracenie / Kryzys -->
+                            <div class="flex justify-between items-center mb-4 px-1">
+                                <div class="flex flex-col items-start gap-1">
+                                    <span class="text-[9px] font-bold uppercase tracking-wider ${labelColor}">I • Skupienie</span>
+                                    <div class="flex gap-1.5">
+                                        ${[1,2,3].map(n => `
+                                            <button onclick="setTrack(${tIdx}, 'attention', ${n})" 
+                                                class="w-4 h-4 rounded-sm border transition ${theme.attention >= n ? dotActive : dotInactive}"></button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                <div class="flex flex-col items-end gap-1">
+                                    <span class="text-[9px] font-bold uppercase tracking-wider ${labelColor}">E • ${fadeLabel}</span>
+                                    <div class="flex gap-1.5">
+                                        ${[1,2,3].map(n => `
+                                            <button onclick="setTrack(${tIdx}, 'fade', ${n})" 
+                                                class="w-4 h-4 rounded-full border transition ${theme.fade >= n ? 'bg-red-600 border-red-400' : dotInactive}"></button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- D: Sekret / Tożsamość -->
+                            <div class="mb-3">
+                                <span class="text-[10px] font-bold uppercase tracking-wider ${labelColor} block mb-0.5">
+                                    D • ${isMythos ? 'Sekret' : 'Tożsamość'}:
+                                </span>
+                                <textarea rows="2" onchange="state.themes[${tIdx}].motivation = this.value; saveState();"
+                                    class="w-full bg-transparent text-xs font-bold italic leading-snug resize-none" placeholder="...">${escapeHtml(theme.motivation)}</textarea>
+                            </div>
+
+                            <!-- F: Tagi Mocy -->
+                            <div class="mb-3">
+                                <span class="text-[10px] font-bold uppercase tracking-wider ${labelColor} block mb-1">F • Tagi Mocy</span>
+                                <div class="space-y-0.5">${powerTagsHtml}</div>
+                            </div>
+
+                            <!-- J: Nowe opcje tagów mocy -->
+                            <div class="mb-3">
+                                <span class="text-[10px] font-bold uppercase tracking-wider ${labelColor} block mb-1">J • Nowe Opcje Tagów</span>
+                                <div class="space-y-0.5">${newTagsHtml}</div>
+                            </div>
+                        </div>
+
+                        <!-- H & K: Tag słabości oraz Rozwinięcie -->
+                        <div class="pt-2 border-t ${isMythos ? 'border-purple-400/20' : 'border-stone-700/20'} space-y-2.5">
+                            <div class="bg-red-950/30 border border-red-800/30 rounded-lg px-2.5 py-1.5">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-red-400 block">H • Tag Słabości (-1 / +Skupienie)</span>
+                                <input type="text" value="${escapeHtml(theme.weakness)}"
+                                    onchange="state.themes[${tIdx}].weakness = this.value; saveState();"
+                                    class="w-full bg-transparent text-xs font-semibold" placeholder="Wada lub ograniczenie...">
+                            </div>
+
+                            <div>
+                                <span class="text-[9px] font-bold uppercase tracking-wider ${labelColor} block mb-0.5">K • Rozwinięcie Motywu</span>
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="checkbox" ${theme.improvementChecked ? 'checked' : ''}
+                                        onchange="state.themes[${tIdx}].improvementChecked = this.checked; saveState();"
+                                        class="mt-0.5 rounded accent-purple-600">
+                                    <div class="flex-1">
+                                        <input type="text" value="${escapeHtml(theme.improvementTitle)}"
+                                            onchange="state.themes[${tIdx}].improvementTitle = this.value; saveState();"
+                                            class="w-full bg-transparent text-xs font-bold">
+                                        <textarea rows="2" onchange="state.themes[${tIdx}].improvementDesc = this.value; saveState();"
+                                            class="w-full bg-transparent text-[11px] leading-tight opacity-85 resize-none">${escapeHtml(theme.improvementDesc)}</textarea>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderCrew() {
+            const c = state.crew;
+            const container = document.getElementById('crewCardContainer');
+            const powerTagsHtml = c.powerTags.map((tag, pIdx) => `
+                <div class="flex items-center justify-between gap-2 py-1 border-b border-zinc-700/60">
+                    <input type="text" value="${escapeHtml(tag.text)}"
+                        onchange="state.crew.powerTags[${pIdx}].text = this.value; saveState();"
+                        class="flex-1 bg-transparent text-sm font-medium ${tag.burned ? 'tag-burned' : ''}">
+                    <button onclick="state.crew.powerTags[${pIdx}].burned = !state.crew.powerTags[${pIdx}].burned; saveState(); renderCrew(); lucide.createIcons();"
+                        class="p-1 rounded transition ${tag.burned ? 'text-orange-500 bg-orange-500/20' : 'text-zinc-400 hover:text-orange-400'}">
+                        <i data-lucide="flame" class="w-4 h-4 ${tag.burned ? 'fill-orange-500' : ''}"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="rounded-2xl border-2 p-5 shadow-xl theme-crew">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-zinc-700 pb-3 mb-4">
+                        <div class="flex-1">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Motyw Ekipy</span>
+                            <input type="text" value="${escapeHtml(c.title)}"
+                                onchange="state.crew.title = this.value; saveState();"
+                                class="w-full bg-transparent font-display text-2xl font-bold uppercase text-white">
+                        </div>
+                        <div class="flex gap-5">
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="text-[9px] font-bold uppercase text-zinc-400">Skupienie</span>
+                                <div class="flex gap-1.5">
+                                    ${[1,2,3].map(n => `
+                                        <button onclick="state.crew.attention = (state.crew.attention === ${n} ? ${n-1} : ${n}); saveState(); renderCrew();"
+                                            class="w-4 h-4 rounded-sm border ${c.attention >= n ? 'bg-amber-400 border-amber-300' : 'bg-zinc-800 border-zinc-600'}"></button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="text-[9px] font-bold uppercase text-zinc-400">Zatracenie</span>
+                                <div class="flex gap-1.5">
+                                    ${[1,2,3].map(n => `
+                                        <button onclick="state.crew.fade = (state.crew.fade === ${n} ? ${n-1} : ${n}); saveState(); renderCrew();"
+                                            class="w-4 h-4 rounded-full border ${c.fade >= n ? 'bg-red-600 border-red-400' : 'bg-zinc-800 border-zinc-600'}"></button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase text-zinc-400 block mb-1">Sekret Ekipy:</span>
+                            <textarea rows="2" onchange="state.crew.motivation = this.value; saveState();"
+                                class="w-full bg-transparent text-xs font-bold italic text-zinc-200 mb-3 resize-none">${escapeHtml(c.motivation)}</textarea>
+                            <span class="text-[10px] font-bold uppercase text-zinc-400 block mb-1">Tagi Mocy Ekipy</span>
+                            <div>${powerTagsHtml}</div>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="bg-red-950/40 border border-red-800/40 rounded-lg px-3 py-2">
+                                <span class="text-[9px] font-bold uppercase text-red-400 block">Tag Słabości Ekipy</span>
+                                <input type="text" value="${escapeHtml(c.weakness)}"
+                                    onchange="state.crew.weakness = this.value; saveState();"
+                                    class="w-full bg-transparent text-sm font-semibold text-white">
+                            </div>
+                            <div class="bg-zinc-800/50 border border-zinc-700 rounded-lg p-3">
+                                <span class="text-[9px] font-bold uppercase text-amber-400 block mb-1">Rozwinięcie</span>
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="checkbox" ${c.improvementChecked ? 'checked' : ''}
+                                        onchange="state.crew.improvementChecked = this.checked; saveState();"
+                                        class="mt-1 rounded accent-amber-500">
+                                    <div>
+                                        <div class="text-xs font-bold text-white">${escapeHtml(c.improvementTitle)}</div>
+                                        <div class="text-[11px] text-zinc-400 leading-snug">${escapeHtml(c.improvementDesc)}</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Funkcje pomocnicze
+        function toggleBurnTag(tIdx, pIdx) {
+            state.themes[tIdx].powerTags[pIdx].burned = !state.themes[tIdx].powerTags[pIdx].burned;
+            saveState();
+            renderThemes();
+            lucide.createIcons();
+        }
+
+        function setTrack(tIdx, field, val) {
+            state.themes[tIdx][field] = (state.themes[tIdx][field] === val) ? val - 1 : val;
+            saveState();
+            renderThemes();
+            lucide.createIcons();
+        }
+
+        function toggleThemeType(tIdx) {
+            state.themes[tIdx].type = state.themes[tIdx].type === 'mythos' ? 'logos' : 'mythos';
+            saveState();
+            renderAll();
+        }
+
+        function toggleCrewCard() {
+            state.showCrew = !state.showCrew;
+            saveState();
+            renderAll();
+        }
+
+        function loadEnkiduPreset() {
+            state = JSON.parse(JSON.stringify(ENKIDU_PRESET));
+            saveState();
+            renderAll();
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${(state.name || 'postac').toLowerCase().replace(/\s+/g, '_')}_miasto_mgly.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showResetModal() {
+            const m = document.getElementById('resetModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function hideResetModal() {
+            const m = document.getElementById('resetModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function resetAllData() {
+            localStorage.removeItem('miasto_mgly_char_v1');
+            state.name = "";
+            state.combos = [
+                { title: "", desc: "", power: "0" },
+                { title: "", desc: "", power: "0" }
+            ];
+            state.themes.forEach(t => {
+                t.title = ""; t.category = ""; t.motivation = ""; t.weakness = "";
+                t.attention = 0; t.fade = 0; t.improvementChecked = false;
+                t.powerTags.forEach(p => { p.text = ""; p.burned = false; });
+                t.newTags.forEach(n => { n.text = ""; n.checked = false; });
+            });
+            saveState();
+            renderAll();
+            hideResetModal();
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
