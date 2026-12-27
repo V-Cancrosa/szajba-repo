@@ -94,7 +94,7 @@
                         <span class="text-xs font-bold uppercase tracking-widest text-zinc-500">B • Imię lub Alias Postaci</span>
                         <span id="saveIndicator" class="text-[11px] text-emerald-400 opacity-0 transition-opacity duration-300">Zapisano lokalnie</span>
                     </div>
-                    <input type="text" id="charName" oninput="saveState()" placeholder="Np. DET. ENKIDU" 
+                    <input type="text" id="charName" oninput="state.name = this.value; saveState()" placeholder="Np. DET. ENKIDU" 
                            class="w-full bg-transparent font-display text-4xl sm:text-5xl font-bold uppercase text-white placeholder-zinc-700 border-b border-zinc-800 pb-2 focus:border-purple-500 transition">
                     
                     <div class="mt-4 flex flex-wrap items-center gap-6">
@@ -329,7 +329,6 @@
         }
 
         function saveState() {
-            state.name = document.getElementById('charName').value;
             localStorage.setItem('miasto_mgly_char_v1', JSON.stringify(state));
             
             const ind = document.getElementById('saveIndicator');
@@ -545,7 +544,7 @@
                                 <span class="text-[9px] font-bold uppercase text-zinc-400">Skupienie</span>
                                 <div class="flex gap-1.5">
                                     ${[1,2,3].map(n => `
-                                        <button onclick="state.crew.attention = (state.crew.attention === ${n} ? ${n-1} : ${n}); saveState(); renderCrew();"
+                                        <button onclick="state.crew.attention = (state.crew.attention === ${n} ? ${n-1} : ${n}); saveState(); renderCrew(); lucide.createIcons();"
                                             class="w-4 h-4 rounded-sm border ${c.attention >= n ? 'bg-amber-400 border-amber-300' : 'bg-zinc-800 border-zinc-600'}"></button>
                                     `).join('')}
                                 </div>
@@ -554,7 +553,7 @@
                                 <span class="text-[9px] font-bold uppercase text-zinc-400">Zatracenie</span>
                                 <div class="flex gap-1.5">
                                     ${[1,2,3].map(n => `
-                                        <button onclick="state.crew.fade = (state.crew.fade === ${n} ? ${n-1} : ${n}); saveState(); renderCrew();"
+                                        <button onclick="state.crew.fade = (state.crew.fade === ${n} ? ${n-1} : ${n}); saveState(); renderCrew(); lucide.createIcons();"
                                             class="w-4 h-4 rounded-full border ${c.fade >= n ? 'bg-red-600 border-red-400' : 'bg-zinc-800 border-zinc-600'}"></button>
                                     `).join('')}
                                 </div>
@@ -583,9 +582,12 @@
                                     <input type="checkbox" ${c.improvementChecked ? 'checked' : ''}
                                         onchange="state.crew.improvementChecked = this.checked; saveState();"
                                         class="mt-1 rounded accent-amber-500">
-                                    <div>
-                                        <div class="text-xs font-bold text-white">${escapeHtml(c.improvementTitle)}</div>
-                                        <div class="text-[11px] text-zinc-400 leading-snug">${escapeHtml(c.improvementDesc)}</div>
+                                    <div class="flex-1">
+                                        <input type="text" value="${escapeHtml(c.improvementTitle)}"
+                                            onchange="state.crew.improvementTitle = this.value; saveState();"
+                                            class="w-full bg-transparent text-xs font-bold text-white" placeholder="Nazwa rozwinięcia">
+                                        <textarea rows="2" onchange="state.crew.improvementDesc = this.value; saveState();"
+                                            class="w-full bg-transparent text-[11px] text-zinc-400 leading-snug resize-none" placeholder="Opis rozwinięcia...">${escapeHtml(c.improvementDesc)}</textarea>
                                     </div>
                                 </label>
                             </div>
@@ -657,8 +659,10 @@
                 { title: "", desc: "", power: "0" },
                 { title: "", desc: "", power: "0" }
             ];
-            state.themes.forEach(t => {
-                t.title = ""; t.category = ""; t.motivation = ""; t.weakness = "";
+            [...state.themes, state.crew].forEach(t => {
+                t.title = ""; t.motivation = ""; t.desc = ""; t.weakness = "";
+                t.improvementTitle = ""; t.improvementDesc = "";
+                if ('category' in t) t.category = "";
                 t.attention = 0; t.fade = 0; t.improvementChecked = false;
                 t.powerTags.forEach(p => { p.text = ""; p.burned = false; });
                 t.newTags.forEach(n => { n.text = ""; n.checked = false; });
