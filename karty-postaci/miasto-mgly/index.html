@@ -33,10 +33,16 @@
             color: #1c1917;
         }
         .theme-crew {
-            background: linear-gradient(165deg, #27272a 0%, #18181b 100%);
-            border-color: #52525b;
-            color: #f4f4f5;
+            background: linear-gradient(165deg, #cbc6ba 0%, #aaa598 100%);
+            border-color: #7c776b;
+            color: #1c1917;
         }
+        .crew-band { background: #2b2a27; color: #e7e2d6; }
+        .crew-heading { background: linear-gradient(90deg, #8f8a7d 0%, transparent 100%); }
+        .crew-line { border-bottom: 1px dashed #44403c; }
+        .crew-track { width: 1.6rem; height: 1.4rem; }
+        .crew-track-up { clip-path: polygon(50% 0, 100% 35%, 100% 100%, 0 100%, 0 35%); }
+        .crew-track-down { clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%); }
         /* Efekty spalonych tagów */
         .tag-burned {
             text-decoration: line-through;
@@ -166,7 +172,7 @@
                 </h2>
                 <span class="text-xs text-zinc-500">Tagi mocy ekipy po użyciu są spalane do następnej sesji</span>
             </div>
-            <div id="crewCardContainer" class="max-w-2xl">
+            <div id="crewCardContainer" class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
                 <!-- Karta Ekipy generowana przez JS -->
             </div>
         </section>
@@ -346,6 +352,8 @@
         }
 
         function renderAll() {
+            // Starsze zapisy i preset nie mają czystego rewersu karty ekipy
+            if (!state.crewBlank) state.crewBlank = emptyCrewBlank();
             document.getElementById('charName').value = state.name || '';
             updateCounts();
             renderCombos();
@@ -515,86 +523,142 @@
             });
         }
 
+        // Motyw ekipy: przód (state.crew) i czysty rewers do własnego motywu (state.crewBlank)
+        const emptyCrewBlank = () => ({
+            title: "", attention: 0, fade: 0, motivation: "",
+            powerTags: Array.from({ length: 7 }, () => ({ mark: "", text: "", burned: false })),
+            weaknessTags: Array.from({ length: 3 }, () => ({ mark: "", text: "" }))
+        });
+
+        function refreshCrew() {
+            saveState();
+            renderCrew();
+            lucide.createIcons();
+        }
+
+        function setCrewTrack(side, field, val) {
+            state[side][field] = (state[side][field] === val) ? val - 1 : val;
+            refreshCrew();
+        }
+
+        function toggleCrewBurn(side, list, idx) {
+            state[side][list][idx].burned = !state[side][list][idx].burned;
+            refreshCrew();
+        }
+
+        function crewTracks(side, fadeLabel) {
+            const track = (field, label, shape) => `
+                <div>
+                    <div class="flex gap-1">
+                        ${[1,2,3].map(n => `
+                            <button onclick="setCrewTrack('${side}', '${field}', ${n})" aria-label="${label} ${n}" aria-pressed="${state[side][field] >= n}"
+                                class="crew-track ${shape} ${state[side][field] >= n ? (field === 'fade' ? 'bg-red-700' : 'bg-stone-900') : 'bg-stone-100'}"></button>
+                        `).join('')}
+                    </div>
+                    <span class="text-[10px] uppercase tracking-widest text-stone-800">${label}</span>
+                </div>`;
+            return `<div class="flex flex-wrap gap-6 my-3">${track('attention', 'Skupienie', 'crew-track-up')}${track('fade', fadeLabel, 'crew-track-down')}</div>`;
+        }
+
+        function crewFlame(side, list, idx) {
+            const burned = state[side][list][idx].burned;
+            const label = burned ? 'Odzyskaj tag' : 'Spal tag';
+            return `
+                <button onclick="toggleCrewBurn('${side}', '${list}', ${idx})" title="${label}" aria-label="${label}"
+                    class="p-1 rounded transition ${burned ? 'text-orange-700 bg-orange-600/20' : 'text-stone-600 hover:text-orange-700'}">
+                    <i data-lucide="flame" class="w-4 h-4 ${burned ? 'fill-orange-600' : ''}"></i>
+                </button>`;
+        }
+
+        function crewCard(body, footer) {
+            return `
+                <div class="theme-crew rounded-2xl border-2 shadow-xl card-shadow overflow-hidden flex flex-col">
+                    <div class="crew-band flex items-center justify-between px-4 py-2 text-sm italic">
+                        <span>Motyw Ekipy</span><i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                    <div class="px-4 py-3 flex-1">${body}</div>
+                    ${footer}
+                </div>`;
+        }
+
+        const crewHeading = text => `<h3 class="crew-heading font-display text-base font-bold uppercase px-2 mt-3 mb-1">${text}</h3>`;
+
         function renderCrew() {
             const c = state.crew;
-            const container = document.getElementById('crewCardContainer');
-            const powerTagsHtml = c.powerTags.map((tag, pIdx) => `
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-zinc-700/60">
-                    <input type="text" value="${escapeHtml(tag.text)}"
-                        onchange="state.crew.powerTags[${pIdx}].text = this.value; saveState();"
-                        class="flex-1 bg-transparent text-sm font-medium ${tag.burned ? 'tag-burned' : ''}">
-                    <button onclick="state.crew.powerTags[${pIdx}].burned = !state.crew.powerTags[${pIdx}].burned; saveState(); renderCrew(); lucide.createIcons();"
-                        class="p-1 rounded transition ${tag.burned ? 'text-orange-500 bg-orange-500/20' : 'text-zinc-400 hover:text-orange-400'}">
-                        <i data-lucide="flame" class="w-4 h-4 ${tag.burned ? 'fill-orange-500' : ''}"></i>
-                    </button>
-                </div>
-            `).join('');
+            const b = state.crewBlank;
+            const titleClass = 'w-full bg-transparent font-display text-xl sm:text-2xl font-bold uppercase leading-tight resize-none placeholder-stone-500';
 
-            container.innerHTML = `
-                <div class="rounded-2xl border-2 p-5 shadow-xl theme-crew">
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-zinc-700 pb-3 mb-4">
-                        <div class="flex-1">
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Motyw Ekipy</span>
-                            <input type="text" value="${escapeHtml(c.title)}"
-                                onchange="state.crew.title = this.value; saveState();"
-                                class="w-full bg-transparent font-display text-2xl font-bold uppercase text-white">
-                        </div>
-                        <div class="flex gap-5">
-                            <div class="flex flex-col items-center gap-1">
-                                <span class="text-[9px] font-bold uppercase text-zinc-400">Skupienie</span>
-                                <div class="flex gap-1.5">
-                                    ${[1,2,3].map(n => `
-                                        <button onclick="state.crew.attention = (state.crew.attention === ${n} ? ${n-1} : ${n}); saveState(); renderCrew(); lucide.createIcons();"
-                                            class="w-4 h-4 rounded-sm border ${c.attention >= n ? 'bg-amber-400 border-amber-300' : 'bg-zinc-800 border-zinc-600'}"></button>
-                                    `).join('')}
-                                </div>
-                            </div>
-                            <div class="flex flex-col items-center gap-1">
-                                <span class="text-[9px] font-bold uppercase text-zinc-400">Zatracenie</span>
-                                <div class="flex gap-1.5">
-                                    ${[1,2,3].map(n => `
-                                        <button onclick="state.crew.fade = (state.crew.fade === ${n} ? ${n-1} : ${n}); saveState(); renderCrew(); lucide.createIcons();"
-                                            class="w-4 h-4 rounded-full border ${c.fade >= n ? 'bg-red-600 border-red-400' : 'bg-zinc-800 border-zinc-600'}"></button>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        </div>
+            const front = crewCard(`
+                <textarea rows="2" aria-label="Tytuł motywu ekipy" placeholder="Tytuł motywu" class="${titleClass}"
+                    onchange="state.crew.title = this.value; saveState();">${escapeHtml(c.title)}</textarea>
+                ${crewTracks('crew', 'Zatracenie')}
+                <span class="text-sm font-bold">Sekret:</span>
+                <textarea rows="2" aria-label="Sekret ekipy" class="w-full bg-transparent text-sm font-bold italic resize-none"
+                    onchange="state.crew.motivation = this.value; saveState();">${escapeHtml(c.motivation)}</textarea>
+                <textarea rows="4" aria-label="Opis ekipy" placeholder="Opis ekipy..." class="w-full bg-transparent text-sm leading-snug resize-none placeholder-stone-600"
+                    onchange="state.crew.desc = this.value; saveState();">${escapeHtml(c.desc)}</textarea>
+                ${crewHeading('Tagi Mocy')}
+                ${c.powerTags.map((tag, i) => `
+                    <div class="flex items-center gap-2 px-2">
+                        <input type="text" value="${escapeHtml(tag.text)}" aria-label="Tag mocy ekipy ${i + 1}" placeholder="Tag mocy..."
+                            onchange="state.crew.powerTags[${i}].text = this.value; saveState();"
+                            class="flex-1 min-w-0 bg-transparent text-sm font-medium placeholder-stone-600 ${tag.burned ? 'tag-burned' : ''}">
+                        ${crewFlame('crew', 'powerTags', i)}
+                    </div>`).join('')}
+                ${crewHeading('Nowe Opcje Tagów Mocy')}
+                ${c.newTags.map((tag, i) => `
+                    <div class="flex items-center gap-2 px-2">
+                        <input type="checkbox" ${tag.checked ? 'checked' : ''} aria-label="Wybierz nowy tag ${i + 1}" class="accent-stone-800"
+                            onchange="state.crew.newTags[${i}].checked = this.checked; saveState();">
+                        <input type="text" value="${escapeHtml(tag.text)}" aria-label="Nowy tag ekipy ${i + 1}" placeholder="Nowy tag..."
+                            onchange="state.crew.newTags[${i}].text = this.value; saveState();"
+                            class="flex-1 min-w-0 bg-transparent text-sm placeholder-stone-600 ${tag.burned ? 'tag-burned' : ''}">
+                        ${crewFlame('crew', 'newTags', i)}
+                    </div>`).join('')}
+                ${crewHeading('Rozwinięcie')}
+                <div class="flex items-start gap-2 px-2">
+                    <input type="checkbox" ${c.improvementChecked ? 'checked' : ''} aria-label="Wybierz rozwinięcie" class="mt-1 accent-stone-800"
+                        onchange="state.crew.improvementChecked = this.checked; saveState();">
+                    <div class="flex-1 min-w-0">
+                        <input type="text" value="${escapeHtml(c.improvementTitle)}" aria-label="Nazwa rozwinięcia" placeholder="Nazwa rozwinięcia"
+                            onchange="state.crew.improvementTitle = this.value; saveState();"
+                            class="w-full bg-transparent text-sm font-bold placeholder-stone-600">
+                        <textarea rows="2" aria-label="Opis rozwinięcia" placeholder="Opis rozwinięcia..." class="w-full bg-transparent text-sm leading-snug resize-none placeholder-stone-600"
+                            onchange="state.crew.improvementDesc = this.value; saveState();">${escapeHtml(c.improvementDesc)}</textarea>
                     </div>
+                </div>`, `
+                <div class="crew-band px-4 py-3">
+                    <h3 class="font-display text-base font-bold uppercase">Tag Słabości</h3>
+                    <input type="text" value="${escapeHtml(c.weakness)}" aria-label="Tag słabości ekipy" placeholder="Tag słabości..."
+                        onchange="state.crew.weakness = this.value; saveState();"
+                        class="w-full bg-transparent text-sm placeholder-stone-400">
+                </div>`);
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div>
-                            <span class="text-[10px] font-bold uppercase text-zinc-400 block mb-1">Sekret Ekipy:</span>
-                            <textarea rows="2" onchange="state.crew.motivation = this.value; saveState();"
-                                class="w-full bg-transparent text-xs font-bold italic text-zinc-200 mb-3 resize-none">${escapeHtml(c.motivation)}</textarea>
-                            <span class="text-[10px] font-bold uppercase text-zinc-400 block mb-1">Tagi Mocy Ekipy</span>
-                            <div>${powerTagsHtml}</div>
-                        </div>
-                        <div class="space-y-4">
-                            <div class="bg-red-950/40 border border-red-800/40 rounded-lg px-3 py-2">
-                                <span class="text-[9px] font-bold uppercase text-red-400 block">Tag Słabości Ekipy</span>
-                                <input type="text" value="${escapeHtml(c.weakness)}"
-                                    onchange="state.crew.weakness = this.value; saveState();"
-                                    class="w-full bg-transparent text-sm font-semibold text-white">
-                            </div>
-                            <div class="bg-zinc-800/50 border border-zinc-700 rounded-lg p-3">
-                                <span class="text-[9px] font-bold uppercase text-amber-400 block mb-1">Rozwinięcie</span>
-                                <label class="flex items-start gap-2 cursor-pointer">
-                                    <input type="checkbox" ${c.improvementChecked ? 'checked' : ''}
-                                        onchange="state.crew.improvementChecked = this.checked; saveState();"
-                                        class="mt-1 rounded accent-amber-500">
-                                    <div class="flex-1">
-                                        <input type="text" value="${escapeHtml(c.improvementTitle)}"
-                                            onchange="state.crew.improvementTitle = this.value; saveState();"
-                                            class="w-full bg-transparent text-xs font-bold text-white" placeholder="Nazwa rozwinięcia">
-                                        <textarea rows="2" onchange="state.crew.improvementDesc = this.value; saveState();"
-                                            class="w-full bg-transparent text-[11px] text-zinc-400 leading-snug resize-none" placeholder="Opis rozwinięcia...">${escapeHtml(c.improvementDesc)}</textarea>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
+            const blankRow = (list, tag, i, label) => `
+                <div class="crew-line flex items-center">
+                    <input type="text" maxlength="2" value="${escapeHtml(tag.mark)}" aria-label="${label} ${i + 1}: oznaczenie"
+                        onchange="state.crewBlank.${list}[${i}].mark = this.value; saveState();"
+                        class="w-8 py-1.5 text-center bg-transparent text-sm font-bold border-r border-stone-700">
+                    <input type="text" value="${escapeHtml(tag.text)}" aria-label="${label} ${i + 1}"
+                        onchange="state.crewBlank.${list}[${i}].text = this.value; saveState();"
+                        class="flex-1 min-w-0 px-2 py-1.5 bg-transparent text-sm ${tag.burned ? 'tag-burned' : ''}">
+                    ${list === 'powerTags' ? crewFlame('crewBlank', list, i) : ''}
+                </div>`;
+
+            const back = crewCard(`
+                <textarea rows="2" aria-label="Tytuł własnego motywu ekipy" placeholder="Tytuł motywu" class="${titleClass}"
+                    onchange="state.crewBlank.title = this.value; saveState();">${escapeHtml(b.title)}</textarea>
+                ${crewTracks('crewBlank', 'Zatracenie / Kryzys')}
+                ${crewHeading('Sekret / Tożsamość')}
+                <textarea rows="2" aria-label="Sekret lub tożsamość" class="crew-line w-full px-2 bg-transparent text-sm font-bold italic resize-none"
+                    onchange="state.crewBlank.motivation = this.value; saveState();">${escapeHtml(b.motivation)}</textarea>
+                ${crewHeading('Tagi Mocy')}
+                ${b.powerTags.map((tag, i) => blankRow('powerTags', tag, i, 'Własny tag mocy')).join('')}
+                ${crewHeading('Tagi Słabości')}
+                ${b.weaknessTags.map((tag, i) => blankRow('weaknessTags', tag, i, 'Własny tag słabości')).join('')}
+                `, '<div class="crew-band px-4 py-3 text-center font-display text-xl font-bold uppercase">Miasto Mgły</div>');
+
+            document.getElementById('crewCardContainer').innerHTML = front + back;
         }
 
         // Funkcje pomocnicze
@@ -659,13 +723,14 @@
                 { title: "", desc: "", power: "0" },
                 { title: "", desc: "", power: "0" }
             ];
+            state.crewBlank = emptyCrewBlank();
             [...state.themes, state.crew].forEach(t => {
                 t.title = ""; t.motivation = ""; t.desc = ""; t.weakness = "";
                 t.improvementTitle = ""; t.improvementDesc = "";
                 if ('category' in t) t.category = "";
                 t.attention = 0; t.fade = 0; t.improvementChecked = false;
                 t.powerTags.forEach(p => { p.text = ""; p.burned = false; });
-                t.newTags.forEach(n => { n.text = ""; n.checked = false; });
+                t.newTags.forEach(n => { n.text = ""; n.checked = false; n.burned = false; });
             });
             saveState();
             renderAll();
